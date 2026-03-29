@@ -1,0 +1,206 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>無湯人生：芙莉蓮靈魂挑戰</title>
+    <style>
+        :root { --bg: #000; --accent: #fff; --gray: #888; }
+        body { font-family: "Noto Sans TC", sans-serif; background: var(--bg); color: var(--accent); margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; align-items: center; }
+        .container { max-width: 480px; width: 100%; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1); padding: 40px; border-radius: 2px; text-align: center; }
+        
+        .quiz-header-logo { width: 80px; height: 80px; margin-bottom: 20px; object-fit: contain; }
+
+        h1 { font-size: 0.9rem; letter-spacing: 2px; margin-bottom: 30px; font-weight: 300; border-bottom: 1px solid #222; padding-bottom: 20px; color: var(--gray); line-height: 1.5; }
+        .q-card { display: none; text-align: left; }
+        .q-card.active { display: block; animation: fadeIn 0.4s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .question { font-size: 1.1rem; margin-bottom: 25px; line-height: 1.6; }
+        .option { background: none; border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: 0.3s; text-align: left; width: 100%; font-size: 0.95rem; line-height: 1.4; }
+        .option:hover { background: rgba(255, 255, 255, 0.1); border-color: #fff; }
+        
+        #result-screen { display: none; text-align: center; }
+        
+        .final-image-container { 
+            position: relative; 
+            display: inline-block; 
+            margin: 20px 0; 
+            border: 1px solid #333; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5); 
+            overflow: hidden; 
+        }
+
+        #final-image { 
+            width: 100%; 
+            height: auto; 
+            display: block; 
+        }
+
+        .final-image-logo-overlay { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            width: 70%; 
+            max-width: 250px; 
+            opacity: 0.08; 
+            object-fit: contain; 
+            pointer-events: none; 
+            z-index: 10; 
+        }
+
+        canvas { display: none; }
+        .save-hint { font-size: 0.8rem; color: #555; margin-bottom: 20px; }
+        .cta-btn { display: block; background: #fff; color: #000; padding: 18px; text-decoration: none; font-weight: bold; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <img id="header-logo" class="quiz-header-logo" src="nosoup_logo.png" alt="Logo">
+
+    <div id="quiz-box">
+        <h1>EP46｜《葬送的芙莉蓮》遺憾與重逢</h1>
+        <div id="quiz-content"></div>
+    </div>
+    
+    <div id="result-screen">
+        <p style="color:#aaa; letter-spacing: 2px;">回 憶 已 收 集</p>
+        
+        <div class="final-image-container">
+            <img id="final-image" alt="生成中...">
+            <img id="result-logo-overlay" class="final-image-logo-overlay" src="nosoup_logo.png" alt="Watermark">
+        </div>
+
+        <canvas id="share-canvas" width="1080" height="1920"></canvas>
+        <p class="save-hint">↑ 長按圖片儲存，標記 @nosouplife 對齊回憶 ↑</p>
+        <a href="https://www.youtube.com/@nosouplife" class="cta-btn">觀看 EP46：最溫柔的孤獨</a>
+    </div>
+</div>
+
+<script>
+const questions = [
+    { q: "托爾村中髒舊卻被守護的南方勇者雕像，反映了？", a: ["重逢不需要儀式，只需要有人還記得", "村民想利用雕像賺錢", "魔族不敢靠近這座雕像", "時間無法改變任何事物"], c: 0 },
+    { q: "南方勇者預見死亡卻仍前往，這是一種？", a: ["盲目的自信", "看透終點後的孤勇與遺憾", "對命運的妥協", "純粹的戰鬥熱情"], c: 1 },
+    { q: "欣梅爾執著於留下銅像，對芙莉蓮最深情的理由是？", a: ["展現英雄的威嚴", "為了讓她在未來，不至於孤單一人", "作為地圖的標記", "讓後代子孫崇拜"], c: 1 },
+    { q: "芙莉蓮開始學習照顧費倫、摸對方的頭，這意味著？", a: ["她變成了人類", "離開的人變成了她活著的肌肉記憶", "她不再需要收集魔法", "這只是為了維持小隊和諧"], c: 1 },
+    { q: "遺憾最傷人的地方，不在於「失去」，而在於？", a: ["被世人遺忘", "「後知後覺」的時間差", "找不到回家的路", "魔力的消失"], c: 1 },
+    { q: "一級魔法使蓋納烏為救小孩而露出破綻，這代表了？", a: ["戰鬥經驗不足", "人類甘願承擔危險的「強大弱點」", "小孩是戰鬥的累贅", "他低估了魔族的卑鄙"], c: 1 },
+    { q: "修塔爾克在《壯烈的犧牲》中教給我們的事是？", a: ["只要努力就一定會贏", "強大是帶著恐懼與傷痕，依然不離場", "逃避才是最聰明的", "戰士不應該有感情"], c: 1 },
+    { q: "矮人蓋恩花了 200 年蓋橋，其真正的意義在於？", a: ["展現建築技術", "修補「路斷了」導致無法救回村莊的遺憾", "為了賺取報酬", "成為交通要塞"], c: 1 },
+    { q: "冒險者委託結界「保護景色」而非開採，這反映了？", a: ["守護一個純粹存在的證明更有價值", "為了等待物價上漲", "魔法應專用於封印景色", "美麗只能由強者佔有"], c: 0 },
+    { q: "用 EP46 的觀點總結這段旅程，最適合的一句話是？", a: ["你還在，我也還在", "魔法能救贖遺憾", "戰勝不完美", "時間沖淡傷痕"], c: 0 }
+];
+
+let score = 0, current = 0;
+
+function renderQ() {
+    const data = questions[current];
+    let html = `<div class="q-card active">
+        <p class="question">Q${current + 1}. ${data.q}</p>
+        ${data.a.map((opt, i) => `<button class="option" onclick="check(${i})">${opt}</button>`).join('')}
+    </div>`;
+    document.getElementById('quiz-content').innerHTML = html;
+}
+
+function check(i) {
+    if (i === questions[current].c) score++;
+    current++;
+    if (current < questions.length) renderQ();
+    else showResult();
+}
+
+function showResult() {
+    document.getElementById('quiz-box').style.display = 'none';
+    document.getElementById('header-logo').style.display = 'none'; 
+    document.getElementById('result-screen').style.display = 'block';
+    drawCanvas();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split('');
+    let line = '';
+    for (let n = 0; n < words.length; n++) {
+        let testLine = line + words[n];
+        if (ctx.measureText(testLine).width > maxWidth) {
+            ctx.fillText(line, x, y);
+            line = words[n];
+            y += lineHeight;
+        } else { line = testLine; }
+    }
+    ctx.fillText(line, x, y);
+}
+
+function drawCanvas() {
+    const canvas = document.getElementById('share-canvas');
+    const ctx = canvas.getContext('2d');
+    const finalImg = document.getElementById('final-image');
+
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(80, 80, 920, 1760);
+    
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.font = "300 40px sans-serif";
+    ctx.fillText("無 湯 人 生 ｜ EP46", 540, 220);
+
+    let title = "", desc = "", gold = "", author = "";
+    if(score === 10) { 
+        title = "【 傳 說 的 勇 者 】"; 
+        desc = "你看見了「不是只有在外面到處跑才叫冒險 所謂的冒險 就是一連串這種爛透了的日常」背後的溫柔。你讀懂了欣梅爾最大的祕密，你是為了不讓某人孤單才走到現在。"; 
+        gold = "「為了不讓妳在未來，\n變得孤單一人。」"; 
+        author = "—— 欣梅爾";
+    } else if(score >= 6) { 
+        title = "【 命 運 的 開 拓 者 】"; 
+        desc = "你看見了傷痕背後的意義。即便想像力還不夠，你依然在回憶裡尋找地圖。像那傢伙一樣，讓未來的自己不至於迷路。"; 
+        gold = "「那傢伙會讓我在未來，\n不至於迷路。」"; 
+        author = "—— 南方勇者";
+    } else if(score >= 3) { 
+        title = "【 堅 毅 的 戰 士 】"; 
+        desc = "冒險就是一連串這種爛透了的日常連續。即便烤出的麵包不好吃，那也是他活著的肌肉記憶，是他努力過且存在過的證明。"; 
+        gold = "「這孩子烤的麵包，\n老實說並不好吃。」"; 
+        author = "—— 格納烏";
+    } else if(score >= 1) { 
+        title = "【 剛 出 發 的 旅 人 】"; 
+        desc = "你剛踏入北方高原，還在適應嚴寒。魔法這種東西，在平凡日子中變出熱茶的平凡時刻，才是最好用的。"; 
+        gold = "「魔法這種東西，\n在這種平凡地方才好用。」"; 
+        author = "—— 欣梅爾";
+    } else { 
+        title = "【 迷 霧 中 的 行 者 】"; 
+        desc = "遺憾暫時遮蔽了視線。遺憾最傷人的不是失去，但遺憾也是為了讓我們記住，這裡曾經有過什麼。"; 
+        gold = "「遺憾是為了讓我們記住，\n這裡曾經有過什麼。」"; 
+        author = "—— 芙莉蓮";
+    }
+    
+    ctx.font = "bold 80px sans-serif";
+    ctx.fillText(title, 540, 480); 
+    
+    ctx.fillStyle = "#888";
+    ctx.font = "36px sans-serif"; 
+    wrapText(ctx, desc, 540, 650, 700, 65); 
+    
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "italic 48px sans-serif"; 
+    const goldLines = gold.split('\n');
+    goldLines.forEach((line, index) => {
+        ctx.fillText(line, 540, 1080 + (index * 85)); 
+    });
+
+    ctx.font = "36px sans-serif";
+    ctx.fillStyle = "#888";
+    ctx.fillText(author, 540, 1320); 
+    
+    ctx.fillStyle = "#444";
+    ctx.font = "35px sans-serif";
+    ctx.fillText("SEARCH YOUTUBE : 無湯人生", 540, 1650);
+
+    finalImg.src = canvas.toDataURL("image/png");
+}
+
+renderQ();
+</script>
+</body>
+</html>
